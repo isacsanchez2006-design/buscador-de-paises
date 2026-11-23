@@ -1,0 +1,183 @@
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin: 0;
+}
+
+body {
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: #ffffff;
+  min-height: 100vh;
+  background: radial-gradient(
+    circle at 75% 45%,
+    #2b3578 0%,
+    #15193d 55%,
+    #0b0d1f 100%
+  );
+}
+
+.main {
+  min-height: 100vh;
+  padding: 2rem 1rem 4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.form-container {
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.title {
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+}
+
+#search {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background-color: #262626;
+  color: #ffffff;
+  font-size: 1rem;
+  outline: none;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+#search:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+
+.container {
+  width: 100%;
+  max-width: 980px;
+}
+
+.status-msg {
+  text-align: center;
+  font-size: 1.15rem;
+  margin-top: 2rem;
+}
+
+/* Menos de 10 países: grilla de tarjetas */
+.countries-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+}
+
+.country-card {
+  background-color: rgba(20, 24, 58, 0.9);
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.country-card:hover {
+  transform: translateY(-3px);
+}
+
+.country-card img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+}
+
+.country-card h3 {
+  padding: 1rem;
+  font-size: 1.2rem;
+}
+
+/* Un solo país: tarjeta detallada */
+.country-detail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 780px;
+  margin: 0 auto;
+  background-color: rgba(15, 19, 46, 0.92);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.country-flag-box {
+  position: relative;
+  min-height: 280px;
+}
+
+.country-flag-box img.flag {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.weather-strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: rgba(92, 18, 24, 0.92);
+  padding: 0.55rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.weather-strip img {
+  width: 24px;
+  height: 24px;
+}
+
+.country-info {
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.country-info h2 {
+  text-align: center;
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 680px) {
+  .country-detail {
+    grid-template-columns: 1fr;
+  }
+}
