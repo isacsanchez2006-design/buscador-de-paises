@@ -2,275 +2,259 @@ const searchInput = document.querySelector("#search");
 const form = document.querySelector("form");
 const container = document.querySelector(".container");
 
-const API_URL = "https://api.restcountries.com/countries/v5";
-const API_KEY = "rc_live_d19b0b269f5c4623a42060a4c777aa24";
+const API_URL =
+  "https://raw.githubusercontent.com/mledoze/countries/master/countries.json";
 const WEATHER_API_KEY = "55e8eb2396b15c30201476cc629798aa";
+
+const POPULATIONS = {
+  VE: 28435940,
+  ES: 47351567,
+  CO: 50882891,
+  AR: 45376763,
+  MX: 128932753,
+  PE: 32971854,
+  CL: 19116201,
+  EC: 17643054,
+  BO: 11673021,
+  UY: 3473730,
+  PY: 7132538,
+  BR: 212559417,
+  PA: 4314767,
+  CR: 5094118,
+  NI: 6624554,
+  HN: 9904607,
+  SV: 6486205,
+  GT: 16858333,
+  CU: 11326616,
+  DO: 10847910,
+  PR: 3194034,
+  US: 331449281,
+  CA: 38005238,
+  FR: 67391582,
+  DE: 83240525,
+  IT: 59554023,
+  GB: 67215293,
+  PT: 10298252,
+  NL: 17441139,
+  BE: 11555997,
+  CH: 8636896,
+  AT: 8917205,
+  SE: 10379295,
+  NO: 5379475,
+  DK: 5831404,
+  FI: 5530719,
+  PL: 37958138,
+  RO: 19286123,
+  GR: 10715549,
+  IE: 4994724,
+  HU: 9749763,
+  CZ: 10698896,
+  UA: 44134693,
+  RU: 144104080,
+  JP: 125836021,
+  CN: 1411778724,
+  KR: 51780579,
+  KP: 25778816,
+  IN: 1380004385,
+  ID: 273523615,
+  PK: 220892340,
+  BD: 164689383,
+  PH: 109581078,
+  VN: 97338579,
+  TH: 69799978,
+  MY: 32365999,
+  SG: 5685807,
+  TR: 84339067,
+  SA: 34813871,
+  AE: 9890402,
+  IL: 9217200,
+  EG: 102334404,
+  MA: 36910560,
+  DZ: 43851044,
+  NG: 206139589,
+  ZA: 59308690,
+  KE: 53771296,
+  AU: 25687041,
+  NZ: 5084300,
+};
 
 let countries = [];
 let lastFiltered = [];
 
 if (form) {
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", function (e) {
     e.preventDefault();
   });
 }
 
-function getFlagUrl(item) {
-  if (!item || typeof item !== "object") {
-    return "";
+function getFlag(item) {
+  if (item.cca2) {
+    return "https://flagcdn.com/" + item.cca2.toLowerCase() + ".svg";
   }
-
-  if (typeof item.flag === "string") {
-    return item.flag;
-  }
-
-  const flagObj = item.flag || item.flags;
-  if (flagObj && typeof flagObj === "object") {
-    return (
-      flagObj.url_svg ||
-      flagObj.url_png ||
-      flagObj.svg ||
-      flagObj.png ||
-      flagObj.url ||
-      Object.values(flagObj).find(
-        (v) => typeof v === "string" && v.startsWith("http"),
-      ) ||
-      ""
-    );
-  }
-
   return "";
 }
 
-function getFlagEmoji(item) {
-  if (!item || typeof item !== "object") {
-    return "";
-  }
-  return item?.flag?.emoji || item?.emoji || "";
-}
-
 function getCapital(item) {
-  const list = Array.isArray(item?.capitals)
-    ? item.capitals
-    : Array.isArray(item?.capital)
-      ? item.capital
-      : item?.capital
-        ? [item.capital]
-        : [];
-
-  for (const cap of list) {
-    if (typeof cap === "string" && cap.trim()) {
-      return cap.trim();
-    }
-    if (cap && typeof cap === "object") {
-      const name =
-        cap.name || cap.common || cap.title || cap.capital || cap.value;
-      if (typeof name === "string" && name.trim()) {
-        return name.trim();
-      }
-    }
+  if (Array.isArray(item.capital) && item.capital.length > 0) {
+    return item.capital[0];
   }
-
   return "Sin capital";
 }
 
-function getCoords(item) {
-  if (item?.coordinates && typeof item.coordinates === "object") {
-    const lat = item.coordinates.lat ?? item.coordinates.latitude;
-    const lon =
-      item.coordinates.lng ??
-      item.coordinates.lon ??
-      item.coordinates.longitude;
-    if (typeof lat === "number" && typeof lon === "number") {
-      return [lat, lon];
-    }
+function getPopulation(item) {
+  const code = item.cca2 ? item.cca2.toUpperCase() : "";
+  if (POPULATIONS[code]) {
+    return POPULATIONS[code];
   }
-
-  const coords = item?.capitalInfo?.latlng || item?.latlng || [];
-  if (Array.isArray(coords) && coords.length >= 2) {
-    return [coords[0], coords[1]];
+  if (typeof item.population === "number" && item.population > 0) {
+    return item.population;
   }
-
-  return [];
+  return null;
 }
 
-function normalizeCountry(item) {
-  const namesObj = item?.names || {};
-  const commonName =
-    namesObj.common ||
-    namesObj.official ||
-    item?.name?.common ||
-    item?.name ||
-    "País";
-
+function formatCountry(item) {
+  const commonName = item.name && item.name.common ? item.name.common : "País";
   const spanishName =
-    namesObj.translations?.spa?.common ||
-    item?.translations?.spa?.common ||
-    item?.translations?.es?.common ||
-    "";
-
-  const population =
-    typeof item?.population === "number" ? item.population : null;
+    item.translations && item.translations.spa && item.translations.spa.common
+      ? item.translations.spa.common
+      : "";
 
   return {
-    raw: item,
     name: commonName,
     spanishName: spanishName,
     displayName: spanishName || commonName,
-    flag: getFlagUrl(item),
-    flagEmoji: getFlagEmoji(item),
+    flag: getFlag(item),
     capital: getCapital(item),
-    population: population,
-    region: item?.region || "Sin región",
-    subregion: item?.subregion || "",
-    timezone: Array.isArray(item?.timezones) ? item.timezones[0] : "",
-    coords: getCoords(item),
+    population: getPopulation(item),
+    region: item.region || "Sin región",
+    subregion: item.subregion || "",
+    timezone:
+      Array.isArray(item.timezones) && item.timezones.length > 0
+        ? item.timezones[0]
+        : "",
+    coords: Array.isArray(item.latlng) ? item.latlng : [],
   };
-}
-
-function renderFlag(country, className) {
-  if (country.flag) {
-    return `<img class="${className}" src="${country.flag}" alt="Bandera de ${country.displayName}" />`;
-  }
-
-  const fallback = country.flagEmoji
-    ? `<span style="font-size: 3rem;">${country.flagEmoji}</span>`
-    : `<span style="font-size: 0.95rem;">Sin imagen de bandera</span>`;
-
-  return `
-    <div class="${className}" style="width: 100%; min-height: 150px; display: flex; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.04);">
-      ${fallback}
-    </div>
-  `;
 }
 
 async function getCountries() {
   try {
-    let allItems = [];
-    let offset = 0;
-    const limit = 100;
-    let hasMore = true;
-    let pages = 0;
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    countries = data.map(formatCountry);
 
-    while (hasMore && pages < 10) {
-      const separator = API_URL.includes("?") ? "&" : "?";
-      const url = `${API_URL}${separator}limit=${limit}&offset=${offset}`;
-
-      const response = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${API_KEY}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Error HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      pages += 1;
-
-      if (Array.isArray(data)) {
-        allItems = data;
-        hasMore = false;
-      } else if (data?.data && Array.isArray(data.data.objects)) {
-        const pageObjects = data.data.objects;
-        allItems = allItems.concat(pageObjects);
-        offset += pageObjects.length;
-        hasMore = pageObjects.length === limit;
-      } else if (Array.isArray(data?.data)) {
-        allItems = data.data;
-        hasMore = false;
-      } else {
-        hasMore = false;
-      }
+    if (searchInput.value.trim() !== "") {
+      renderResults(filterCountries(searchInput.value));
     }
-
-    countries = allItems.map(normalizeCountry);
   } catch (error) {
-    console.error(error);
-    container.innerHTML = `<p class="status-msg">Error al cargar los países desde la API.</p>`;
+    console.log(error);
+    container.innerHTML =
+      '<p class="status-msg">Error al cargar los países desde la API.</p>';
   }
 }
 
-async function getWeather(lat, lon) {
-  const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&lang=es&appid=${WEATHER_API_KEY}`;
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`Error HTTP ${response.status}`);
-  }
-
-  return response.json();
+function filterCountries(query) {
+  const text = query.trim().toLowerCase();
+  return countries.filter(function (country) {
+    return (
+      country.name.toLowerCase().includes(text) ||
+      country.spanishName.toLowerCase().includes(text)
+    );
+  });
 }
 
 async function showWeather(weatherBox, lat, lon) {
-  if (!WEATHER_API_KEY || WEATHER_API_KEY === "TU_API_KEY_DE_OPEN_WEATHER") {
-    weatherBox.textContent = "Configura tu API key de OpenWeather";
-    return;
-  }
-
   if (typeof lat !== "number" || typeof lon !== "number") {
     weatherBox.textContent = "Sin coordenadas para clima";
     return;
   }
 
   try {
-    const weather = await getWeather(lat, lon);
-    const temp = weather.main?.temp;
-    const description = weather.weather?.[0]?.description || "";
-    const icon = weather.weather?.[0]?.icon;
+    const url =
+      "https://api.openweathermap.org/data/2.5/weather?lat=" +
+      lat +
+      "&lon=" +
+      lon +
+      "&units=metric&lang=es&appid=" +
+      WEATHER_API_KEY;
+    const res = await fetch(url);
+    const weather = await res.json();
+
+    const description =
+      weather.weather && weather.weather[0]
+        ? weather.weather[0].description
+        : "";
+    const icon =
+      weather.weather && weather.weather[0] ? weather.weather[0].icon : "";
+    const temp = weather.main ? weather.main.temp : "";
     const iconHtml = icon
-      ? `<img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="${description}" />`
+      ? '<img src="https://openweathermap.org/img/wn/' +
+        icon +
+        '@2x.png" alt="' +
+        description +
+        '" />'
       : "";
 
-    weatherBox.innerHTML = `
-      ${iconHtml}
-      <span>${description}</span>
-      <span>|</span>
-      <span>${temp} Celcius</span>
-    `;
+    weatherBox.innerHTML =
+      iconHtml +
+      "<span>" +
+      description +
+      "</span>" +
+      "<span>|</span>" +
+      "<span>" +
+      temp +
+      " Celcius</span>";
   } catch (error) {
-    console.error(error);
+    console.log(error);
     weatherBox.textContent = "Clima no disponible";
   }
 }
 
-async function renderSingleCountry(country, showBackButton = false) {
-  const populationText =
+async function renderSingleCountry(country, showBackButton) {
+  const popText =
     typeof country.population === "number"
-      ? `${country.population.toLocaleString("es-ES")} habitantes`
+      ? country.population.toLocaleString("es-ES") + " habitantes"
       : "Sin datos";
 
-  const [lat, lon] = Array.isArray(country.coords) ? country.coords : [];
+  const lat = country.coords[0];
+  const lon = country.coords[1];
 
-  const backButtonHtml = showBackButton
-    ? `<button type="button" id="back-to-grid" style="margin-top: 1rem; padding: 0.5rem 0.9rem; border-radius: 6px; background-color: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer;">← Volver a resultados</button>`
+  const backBtnHtml = showBackButton
+    ? '<button type="button" id="back-to-grid" style="margin-top: 1rem; padding: 0.5rem 0.9rem; border-radius: 6px; background-color: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer;">← Volver a resultados</button>'
     : "";
 
-  container.innerHTML = `
-    <article class="country-detail">
-      <div class="country-flag-box">
-        ${renderFlag(country, "flag")}
-        <div class="weather-strip" id="weather-box">
-          <span>Cargando clima...</span>
-        </div>
-      </div>
-      <div class="country-info">
-        <h2>${country.displayName}</h2>
-        <p>${country.capital}</p>
-        <p>${populationText}</p>
-        <p>${country.region}</p>
-        ${country.subregion ? `<p>${country.subregion}</p>` : ""}
-        ${country.timezone ? `<p>${country.timezone}</p>` : ""}
-        ${backButtonHtml}
-      </div>
-    </article>
-  `;
+  container.innerHTML =
+    '<article class="country-detail">' +
+    '<div class="country-flag-box">' +
+    '<img class="flag" src="' +
+    country.flag +
+    '" alt="Bandera de ' +
+    country.displayName +
+    '" />' +
+    '<div class="weather-strip" id="weather-box"><span>Cargando clima...</span></div>' +
+    "</div>" +
+    '<div class="country-info">' +
+    "<h2>" +
+    country.displayName +
+    "</h2>" +
+    "<p>" +
+    country.capital +
+    "</p>" +
+    "<p>" +
+    popText +
+    "</p>" +
+    "<p>" +
+    country.region +
+    "</p>" +
+    (country.subregion ? "<p>" + country.subregion + "</p>" : "") +
+    (country.timezone ? "<p>" + country.timezone + "</p>" : "") +
+    backBtnHtml +
+    "</div>" +
+    "</article>";
 
   if (showBackButton) {
     const backBtn = document.getElementById("back-to-grid");
     if (backBtn) {
-      backBtn.addEventListener("click", () => {
+      backBtn.addEventListener("click", function () {
         renderResults(lastFiltered);
       });
     }
@@ -284,43 +268,49 @@ function renderResults(filtered) {
   lastFiltered = filtered;
   const query = searchInput.value.trim();
 
-  if (!query) {
+  if (query === "") {
     container.innerHTML = "";
     return;
   }
 
   if (filtered.length > 10) {
-    container.innerHTML = `<p class="status-msg">Demasiados paises, especifica mejor tu busqueda</p>`;
+    container.innerHTML =
+      '<p class="status-msg">Demasiados paises, especifica mejor tu busqueda</p>';
     return;
   }
 
   if (filtered.length === 0) {
-    container.innerHTML = `<p class="status-msg">No se encontraron países.</p>`;
+    container.innerHTML = '<p class="status-msg">No se encontraron países.</p>';
     return;
   }
 
   if (filtered.length > 1) {
-    container.innerHTML = `
-      <div class="countries-grid">
-        ${filtered
-          .map(
-            (country, index) => `
-              <article class="country-card" data-index="${index}" style="cursor: pointer;">
-                ${renderFlag(country, "card-flag")}
-                <h3>${country.displayName}</h3>
-              </article>
-            `,
-          )
-          .join("")}
-      </div>
-    `;
+    const cardsHtml = filtered
+      .map(function (country, index) {
+        return (
+          '<article class="country-card" data-index="' +
+          index +
+          '" style="cursor: pointer;">' +
+          '<img class="card-flag" src="' +
+          country.flag +
+          '" alt="Bandera de ' +
+          country.displayName +
+          '" />' +
+          "<h3>" +
+          country.displayName +
+          "</h3>" +
+          "</article>"
+        );
+      })
+      .join("");
 
-    document.querySelectorAll(".country-card").forEach((card) => {
-      card.addEventListener("click", () => {
+    container.innerHTML = '<div class="countries-grid">' + cardsHtml + "</div>";
+
+    document.querySelectorAll(".country-card").forEach(function (card) {
+      card.addEventListener("click", function () {
         const index = Number(card.getAttribute("data-index"));
-        const selected = filtered[index];
-        if (selected) {
-          renderSingleCountry(selected, true);
+        if (filtered[index]) {
+          renderSingleCountry(filtered[index], true);
         }
       });
     });
@@ -331,16 +321,8 @@ function renderResults(filtered) {
   renderSingleCountry(filtered[0], false);
 }
 
-searchInput.addEventListener("input", (e) => {
-  const value = e.target.value.trim().toLowerCase();
-
-  const filtered = countries.filter((country) => {
-    const common = country.name.toLowerCase();
-    const spanish = country.spanishName.toLowerCase();
-    return common.includes(value) || spanish.includes(value);
-  });
-
-  renderResults(filtered);
+searchInput.addEventListener("input", function (e) {
+  renderResults(filterCountries(e.target.value));
 });
 
 getCountries();
