@@ -1,328 +1,309 @@
 const searchInput = document.querySelector("#search");
-const form = document.querySelector("form");
 const container = document.querySelector(".container");
 
-const API_URL =
-  "https://raw.githubusercontent.com/mledoze/countries/master/countries.json";
+// Los paises descargados desde la api se guardan en el array de countries
+// La api deberia pedirse solo una vez
+// Usar este array para crear el filtrado
+const API_URL = "https://api.restcountries.com/countries/v5";
+const API_KEY = "rc_live_d19b0b269f5c4623a42060a4c777aa24";
 const WEATHER_API_KEY = "55e8eb2396b15c30201476cc629798aa";
+let countries = [];
 
-const POPULATIONS = {
-  VE: 28435940,
-  ES: 47351567,
-  CO: 50882891,
-  AR: 45376763,
-  MX: 128932753,
-  PE: 32971854,
-  CL: 19116201,
-  EC: 17643054,
-  BO: 11673021,
-  UY: 3473730,
-  PY: 7132538,
-  BR: 212559417,
-  PA: 4314767,
-  CR: 5094118,
-  NI: 6624554,
-  HN: 9904607,
-  SV: 6486205,
-  GT: 16858333,
-  CU: 11326616,
-  DO: 10847910,
-  PR: 3194034,
-  US: 331449281,
-  CA: 38005238,
-  FR: 67391582,
-  DE: 83240525,
-  IT: 59554023,
-  GB: 67215293,
-  PT: 10298252,
-  NL: 17441139,
-  BE: 11555997,
-  CH: 8636896,
-  AT: 8917205,
-  SE: 10379295,
-  NO: 5379475,
-  DK: 5831404,
-  FI: 5530719,
-  PL: 37958138,
-  RO: 19286123,
-  GR: 10715549,
-  IE: 4994724,
-  HU: 9749763,
-  CZ: 10698896,
-  UA: 44134693,
-  RU: 144104080,
-  JP: 125836021,
-  CN: 1411778724,
-  KR: 51780579,
-  KP: 25778816,
-  IN: 1380004385,
-  ID: 273523615,
-  PK: 220892340,
-  BD: 164689383,
-  PH: 109581078,
-  VN: 97338579,
-  TH: 69799978,
-  MY: 32365999,
-  SG: 5685807,
-  TR: 84339067,
-  SA: 34813871,
-  AE: 9890402,
-  IL: 9217200,
-  EG: 102334404,
-  MA: 36910560,
-  DZ: 43851044,
-  NG: 206139589,
-  ZA: 59308690,
-  KE: 53771296,
-  AU: 25687041,
-  NZ: 5084300,
+const getCountries = async () => {
+  try {
+    let allCountries = [];
+    let offset = 0;
+    let hasMore = true;
+    let safetyCounter = 0;
+
+    while (hasMore && safetyCounter < 20) {
+      safetyCounter++;
+      const url = offset === 0 ? API_URL : `${API_URL}?offset=${offset}`;
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${API_KEY}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        console.log("Respuesta de error de la API:", data);
+        break;
+      }
+
+      if (Array.isArray(data?.data?.objects)) {
+        const batch = data.data.objects;
+        allCountries = allCountries.concat(batch);
+
+        const meta = data.data.meta;
+        if (meta && meta.more === true && batch.length > 0) {
+          offset += typeof meta.count === "number" && meta.count > 0 ? meta.count : batch.length;
+        } else {
+          hasMore = false;
+        }
+      } else if (Array.isArray(data?.objects)) {
+        allCountries = allCountries.concat(data.objects);
+        hasMore = false;
+      } else if (Array.isArray(data?.data)) {
+        allCountries = allCountries.concat(data.data);
+        hasMore = false;
+      } else if (Array.isArray(data)) {
+        allCountries = allCountries.concat(data);
+        hasMore = false;
+      } else {
+        console.log("Respuesta inesperada de la API:", data);
+        hasMore = false;
+      }
+    }
+
+    countries = allCountries;
+  } catch (error) {
+    console.log(error);
+  }
 };
 
-let countries = [];
-let lastFiltered = [];
+getCountries();
 
-if (form) {
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-  });
-}
+const getCountryName = (country) =>
+  country?.names?.common ||
+  country?.names?.official ||
+  country?.name?.common ||
+  country?.name ||
+  "País sin nombre";
 
-function getFlag(item) {
-  if (item.cca2) {
-    return "https://flagcdn.com/" + item.cca2.toLowerCase() + ".svg";
+const getIso2Code = (country) => {
+  const rawCode =
+    country?.codes?.alpha_2 ??
+    country?.codes?.["alpha 2"] ??
+    country?.codes?.alpha2 ??
+    country?.cca2 ??
+    country?.iso2 ??
+    country?.iso_2 ??
+    country?.alpha2 ??
+    "";
+
+  if (typeof rawCode !== "string") return "";
+  const cleaned = rawCode.trim().toLowerCase();
+  return /^[a-z]{2}$/.test(cleaned) ? cleaned : "";
+};
+
+const getFlagUrl = (country) => {
+  const candidates = [
+    country?.flag?.png,
+    country?.flag?.svg,
+    country?.flag?.url,
+    country?.flag?.image,
+    country?.flag?.src,
+    typeof country?.flag === "string" && country.flag.trim().length > 0 ? country.flag.trim() : "",
+    country?.flags?.png,
+    country?.flags?.svg,
+    country?.flags?.url,
+    country?.flags?.image,
+    country?.flags?.src,
+    typeof country?.flags === "string" && country.flags.trim().length > 0 ? country.flags.trim() : "",
+    country?.images?.flag?.png,
+    country?.images?.flag?.svg,
+    country?.images?.flag?.url,
+    country?.images?.flag,
+    country?.media?.flag?.png,
+    country?.media?.flag?.svg,
+    country?.media?.flag?.url,
+    country?.media?.flag,
+    country?.assets?.flag?.png,
+    country?.assets?.flag?.svg,
+    country?.assets?.flag?.url,
+    country?.assets?.flag,
+  ];
+
+  const directUrl = candidates.find((url) => typeof url === "string" && url.trim().length > 0);
+  if (directUrl) {
+    return directUrl.trim();
+  }
+
+  const iso2 = getIso2Code(country);
+  if (iso2) {
+    return `https://flagcdn.com/w320/${iso2}.png`;
+  }
+
+  return "";
+};
+
+const getCapital = (country) => {
+  if (Array.isArray(country?.capitals) && country.capitals.length > 0) {
+    return country.capitals[0]?.name || country.capitals[0];
+  }
+  if (Array.isArray(country?.capital) && country.capital.length > 0) {
+    return country.capital[0];
+  }
+  return "No disponible";
+};
+
+const getPopulation = (country) => {
+  const pop = country?.population;
+  return typeof pop === "number" ? pop.toLocaleString("es-ES") : "No disponible";
+};
+
+const getRegion = (country) => country?.region || "No disponible";
+const getSubregion = (country) => country?.subregion || "";
+const getTimezone = (country) => {
+  if (Array.isArray(country?.timezones) && country.timezones.length > 0) {
+    return country.timezones[0];
   }
   return "";
-}
+};
 
-function getCapital(item) {
-  if (Array.isArray(item.capital) && item.capital.length > 0) {
-    return item.capital[0];
+const getCoordinates = (country) => {
+  if (Array.isArray(country?.capitals) && country.capitals[0]?.coordinates) {
+    const { latitude, longitude } = country.capitals[0].coordinates;
+    if (latitude != null && longitude != null) return { lat: latitude, lon: longitude };
   }
-  return "Sin capital";
-}
-
-function getPopulation(item) {
-  const code = item.cca2 ? item.cca2.toUpperCase() : "";
-  if (POPULATIONS[code]) {
-    return POPULATIONS[code];
+  if (Array.isArray(country?.latlng) && country.latlng.length >= 2) {
+    return { lat: country.latlng[0], lon: country.latlng[1] };
   }
-  if (typeof item.population === "number" && item.population > 0) {
-    return item.population;
+  if (country?.coordinates?.latitude != null && country?.coordinates?.longitude != null) {
+    return { lat: country.coordinates.latitude, lon: country.coordinates.longitude };
   }
   return null;
-}
+};
 
-function formatCountry(item) {
-  const commonName = item.name && item.name.common ? item.name.common : "País";
-  const spanishName =
-    item.translations && item.translations.spa && item.translations.spa.common
-      ? item.translations.spa.common
-      : "";
+const getWeatherByCountry = async (country) => {
+  const coords = getCoordinates(country);
+  const capital = getCapital(country);
+  const countryName = getCountryName(country);
 
-  return {
-    name: commonName,
-    spanishName: spanishName,
-    displayName: spanishName || commonName,
-    flag: getFlag(item),
-    capital: getCapital(item),
-    population: getPopulation(item),
-    region: item.region || "Sin región",
-    subregion: item.subregion || "",
-    timezone:
-      Array.isArray(item.timezones) && item.timezones.length > 0
-        ? item.timezones[0]
-        : "",
-    coords: Array.isArray(item.latlng) ? item.latlng : [],
-  };
-}
+  const urls = [];
 
-async function getCountries() {
-  try {
-    const res = await fetch(API_URL);
-    const data = await res.json();
-    countries = data.map(formatCountry);
-
-    if (searchInput.value.trim() !== "") {
-      renderResults(filterCountries(searchInput.value));
-    }
-  } catch (error) {
-    console.log(error);
-    container.innerHTML =
-      '<p class="status-msg">Error al cargar los países desde la API.</p>';
-  }
-}
-
-function filterCountries(query) {
-  const text = query.trim().toLowerCase();
-  return countries.filter(function (country) {
-    return (
-      country.name.toLowerCase().includes(text) ||
-      country.spanishName.toLowerCase().includes(text)
+  if (coords) {
+    urls.push(
+      `https://api.openweathermap.org/data/2.5/weather?lat=${coords.lat}&lon=${coords.lon}&units=metric&lang=es&appid=${WEATHER_API_KEY}`
     );
-  });
-}
-
-async function showWeather(weatherBox, lat, lon) {
-  if (typeof lat !== "number" || typeof lon !== "number") {
-    weatherBox.textContent = "Sin coordenadas para clima";
-    return;
   }
 
-  try {
-    const url =
-      "https://api.openweathermap.org/data/2.5/weather?lat=" +
-      lat +
-      "&lon=" +
-      lon +
-      "&units=metric&lang=es&appid=" +
-      WEATHER_API_KEY;
-    const res = await fetch(url);
-    const weather = await res.json();
-
-    const description =
-      weather.weather && weather.weather[0]
-        ? weather.weather[0].description
-        : "";
-    const icon =
-      weather.weather && weather.weather[0] ? weather.weather[0].icon : "";
-    const temp = weather.main ? weather.main.temp : "";
-    const iconHtml = icon
-      ? '<img src="https://openweathermap.org/img/wn/' +
-        icon +
-        '@2x.png" alt="' +
-        description +
-        '" />'
-      : "";
-
-    weatherBox.innerHTML =
-      iconHtml +
-      "<span>" +
-      description +
-      "</span>" +
-      "<span>|</span>" +
-      "<span>" +
-      temp +
-      " Celcius</span>";
-  } catch (error) {
-    console.log(error);
-    weatherBox.textContent = "Clima no disponible";
+  if (capital && capital !== "No disponible") {
+    urls.push(
+      `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(capital)}&units=metric&lang=es&appid=${WEATHER_API_KEY}`
+    );
   }
-}
 
-async function renderSingleCountry(country, showBackButton) {
-  const popText =
-    typeof country.population === "number"
-      ? country.population.toLocaleString("es-ES") + " habitantes"
-      : "Sin datos";
+  if (countryName && countryName !== "País sin nombre") {
+    urls.push(
+      `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(countryName)}&units=metric&lang=es&appid=${WEATHER_API_KEY}`
+    );
+  }
 
-  const lat = country.coords[0];
-  const lon = country.coords[1];
-
-  const backBtnHtml = showBackButton
-    ? '<button type="button" id="back-to-grid" style="margin-top: 1rem; padding: 0.5rem 0.9rem; border-radius: 6px; background-color: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer;">← Volver a resultados</button>'
-    : "";
-
-  container.innerHTML =
-    '<article class="country-detail">' +
-    '<div class="country-flag-box">' +
-    '<img class="flag" src="' +
-    country.flag +
-    '" alt="Bandera de ' +
-    country.displayName +
-    '" />' +
-    '<div class="weather-strip" id="weather-box"><span>Cargando clima...</span></div>' +
-    "</div>" +
-    '<div class="country-info">' +
-    "<h2>" +
-    country.displayName +
-    "</h2>" +
-    "<p>" +
-    country.capital +
-    "</p>" +
-    "<p>" +
-    popText +
-    "</p>" +
-    "<p>" +
-    country.region +
-    "</p>" +
-    (country.subregion ? "<p>" + country.subregion + "</p>" : "") +
-    (country.timezone ? "<p>" + country.timezone + "</p>" : "") +
-    backBtnHtml +
-    "</div>" +
-    "</article>";
-
-  if (showBackButton) {
-    const backBtn = document.getElementById("back-to-grid");
-    if (backBtn) {
-      backBtn.addEventListener("click", function () {
-        renderResults(lastFiltered);
-      });
+  for (const url of urls) {
+    const response = await fetch(url);
+    if (response.ok) {
+      return response.json();
     }
   }
 
-  const weatherBox = document.getElementById("weather-box");
-  await showWeather(weatherBox, lat, lon);
-}
+  throw new Error("No se pudo obtener el clima");
+};
 
-function renderResults(filtered) {
-  lastFiltered = filtered;
-  const query = searchInput.value.trim();
+const renderMultipleCountries = (list) => {
+  const cardsHtml = list
+    .map((country) => {
+      const name = getCountryName(country);
+      const flag = getFlagUrl(country);
+      const escapedName = name.replace(/"/g, "&quot;");
+      return `
+        <article class="country-card" data-name="${escapedName}">
+          <img src="${flag}" alt="Bandera de ${escapedName}" loading="lazy" onerror="this.style.display='none'">
+          <p class="country-card-name">${name}</p>
+        </article>
+      `;
+    })
+    .join("");
 
-  if (query === "") {
+  container.innerHTML = `<section class="countries-grid">${cardsHtml}</section>`;
+
+  container.querySelectorAll(".country-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const selectedName = card.dataset.name;
+      searchInput.value = selectedName;
+      searchInput.dispatchEvent(new Event("input"));
+    });
+  });
+};
+
+const renderSingleCountry = async (country) => {
+  const name = getCountryName(country);
+  const flag = getFlagUrl(country);
+  const capital = getCapital(country);
+  const population = getPopulation(country);
+  const region = getRegion(country);
+  const subregion = getSubregion(country);
+  const timezone = getTimezone(country);
+
+  container.innerHTML = `
+    <article class="country-detail">
+      <div class="detail-flag-box">
+        <img class="flag-img" src="${flag}" alt="Bandera de ${name}" onerror="this.style.display='none'">
+        <div class="weather-bar" id="weather-bar">
+          <span>Cargando clima...</span>
+        </div>
+      </div>
+      <div class="detail-info">
+        <h2>${name}</h2>
+        <p>${capital}</p>
+        <p>${population} habitantes</p>
+        <p>${region}</p>
+        ${subregion ? `<p>${subregion}</p>` : ""}
+        ${timezone ? `<p>${timezone}</p>` : ""}
+      </div>
+    </article>
+  `;
+
+  const weatherBar = document.querySelector("#weather-bar");
+
+  try {
+    const weatherData = await getWeatherByCountry(country);
+    const temp = weatherData?.main?.temp != null ? Number(weatherData.main.temp).toFixed(2) : "--";
+    const description = weatherData?.weather?.[0]?.description || "Clima no disponible";
+    const iconCode = weatherData?.weather?.[0]?.icon;
+    const iconHtml = iconCode
+      ? `<img src="https://openweathermap.org/img/wn/${iconCode}@2x.png" alt="${description}">`
+      : "";
+
+    weatherBar.innerHTML = `
+      ${iconHtml}
+      <span>${description}</span>
+      <span>|</span>
+      <span>${temp} Celcius</span>
+    `;
+  } catch (error) {
+    console.warn(error.message);
+    weatherBar.innerHTML = `<span>Clima no disponible en este momento</span>`;
+  }
+};
+
+searchInput.addEventListener("input", async (e) => {
+  const query = e.target.value.trim().toLowerCase();
+
+  if (!query) {
     container.innerHTML = "";
     return;
   }
 
+  const list = Array.isArray(countries) ? countries : [];
+
+  const filtered = list.filter((country) =>
+    getCountryName(country).toLowerCase().includes(query)
+  );
+
   if (filtered.length > 10) {
-    container.innerHTML =
-      '<p class="status-msg">Demasiados paises, especifica mejor tu busqueda</p>';
+    container.innerHTML = `<p class="status-message">Demasiados paises, especifica mejor tu busqueda</p>`;
     return;
   }
 
   if (filtered.length === 0) {
-    container.innerHTML = '<p class="status-msg">No se encontraron países.</p>';
+    container.innerHTML = `<p class="status-message">No se encontraron países con "${e.target.value.trim()}"</p>`;
     return;
   }
 
   if (filtered.length > 1) {
-    const cardsHtml = filtered
-      .map(function (country, index) {
-        return (
-          '<article class="country-card" data-index="' +
-          index +
-          '" style="cursor: pointer;">' +
-          '<img class="card-flag" src="' +
-          country.flag +
-          '" alt="Bandera de ' +
-          country.displayName +
-          '" />' +
-          "<h3>" +
-          country.displayName +
-          "</h3>" +
-          "</article>"
-        );
-      })
-      .join("");
-
-    container.innerHTML = '<div class="countries-grid">' + cardsHtml + "</div>";
-
-    document.querySelectorAll(".country-card").forEach(function (card) {
-      card.addEventListener("click", function () {
-        const index = Number(card.getAttribute("data-index"));
-        if (filtered[index]) {
-          renderSingleCountry(filtered[index], true);
-        }
-      });
-    });
-
+    renderMultipleCountries(filtered);
     return;
   }
 
-  renderSingleCountry(filtered[0], false);
-}
-
-searchInput.addEventListener("input", function (e) {
-  renderResults(filterCountries(e.target.value));
+  await renderSingleCountry(filtered[0]);
 });
-
-getCountries();
